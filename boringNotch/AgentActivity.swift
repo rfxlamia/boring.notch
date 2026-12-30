@@ -133,7 +133,7 @@ final class AgentActivityMonitor: ObservableObject {
 
 /// A harness-neutral activity glyph from ThinkingOrbs (MIT).
 /// Run one small Canvas animation only while the tracked agent is running.
-private struct AgentOrbIcon: View {
+private struct AgentActivityIcon: View {
     let provider: AgentProvider
     var size: CGFloat = 12
     var animating = false
@@ -143,16 +143,23 @@ private struct AgentOrbIcon: View {
 
     var body: some View {
         Group {
-            if animating && !reduceMotion {
-                TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
-                    let elapsed = max(0, context.date.timeIntervalSince(epoch))
-                    let speed = resolvePreset(.working, .small).speed * 0.5
-                    OrbCanvas(state: .working, size: .small, dark: true,
-                              t: elapsed * speed, renderSize: size)
+            if animating {
+                if reduceMotion {
+                    OrbCanvas(state: .solving, size: .small, dark: true,
+                              t: 0.6, renderSize: size)
+                } else {
+                    TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
+                        let elapsed = max(0, context.date.timeIntervalSince(epoch))
+                        let speed = resolvePreset(.solving, .small).speed * 0.5
+                        OrbCanvas(state: .solving, size: .small, dark: true,
+                                  t: elapsed * speed, renderSize: size)
+                    }
                 }
             } else {
-                OrbCanvas(state: .working, size: .small, dark: true,
-                          t: 0.6, renderSize: size)
+                Image(systemName: provider == .codex ? "chevron.left.forwardslash.chevron.right" : "asterisk")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(provider == .codex ? Color.blue : Color.orange)
             }
         }
         .frame(width: size, height: size)
@@ -199,7 +206,7 @@ private struct AgentStatusIcon: View {
 }
 
 struct AgentActivityCollapsedView: View {
-    let session: AgentSession
+    let session: AgentSession?
     let notchWidth: CGFloat
     let notchHeight: CGFloat
 
@@ -219,15 +226,30 @@ struct AgentActivityCollapsedView: View {
     var body: some View {
         let iconSize = Self.iconSize(for: notchHeight)
         let wingWidth = Self.wingWidth(for: notchHeight)
-        HStack(spacing: 0) {
-            AgentOrbIcon(provider: session.provider, size: iconSize, animating: session.phase == .running)
-                .frame(width: wingWidth)
-            // Keep both indicators outside the physical camera cutout.
-            Color.black.frame(width: max(0, notchWidth))
-            AgentStatusIcon(phase: session.phase, size: iconSize)
-                .frame(width: wingWidth)
-        }
-        .frame(height: notchHeight)
+        // Keep the same layout identity from activity to idle so the width interpolates
+        // instead of replacing the entire notch silhouette when the session disappears.
+        let width = session == nil
+            ? max(0, notchWidth - 20)
+            : max(0, notchWidth) + 2 * wingWidth
+
+        Color.clear
+            .frame(width: width, height: notchHeight)
+            .overlay {
+                if let session {
+                    HStack(spacing: 0) {
+                        AgentActivityIcon(provider: session.provider, size: iconSize, animating: session.phase == .running)
+                            .frame(width: wingWidth)
+                        // Keep both indicators outside the physical camera cutout.
+                        Color.clear.frame(width: max(0, notchWidth))
+                        AgentStatusIcon(phase: session.phase, size: iconSize)
+                            .frame(width: wingWidth)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(height: notchHeight)
+                    .transition(.opacity)
+                }
+            }
+            .clipped()
     }
 }
 
@@ -239,7 +261,7 @@ struct AgentActivityView: View {
         VStack(alignment: .leading, spacing: 6) {
             if let session {
                 HStack(spacing: 6) {
-                    AgentOrbIcon(provider: session.provider, animating: session.phase == .running)
+                    AgentActivityIcon(provider: session.provider, animating: session.phase == .running)
                     Text(session.title ?? "Untitled session")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
@@ -286,7 +308,7 @@ struct AgentActivityView: View {
     private func connectionRow(_ provider: AgentProvider) -> some View {
         let connected = connections.connected.contains(provider)
         return HStack(spacing: 7) {
-            AgentOrbIcon(provider: provider)
+            AgentActivityIcon(provider: provider)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.label)
