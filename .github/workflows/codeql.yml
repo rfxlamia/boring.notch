@@ -19,6 +19,10 @@ on:
   schedule:
     - cron: '31 15 * * 1'
 
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
@@ -39,6 +43,7 @@ jobs:
       actions: read
       contents: read
 
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -111,6 +116,6 @@ jobs:
           build
 
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@24c54180a607b1449ed407dd24f251e4e9147c8d # v4.38.3
+      uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
       with:
         category: "/language:${{matrix.language}}"
