@@ -18,11 +18,13 @@ struct AgentEvent: Codable {
     let kind: AgentEventKind
     var commandId: String? = nil
     var command: String? = nil
+    var transcriptPath: String? = nil
 
     var isValid: Bool {
         version == 1 && !sessionId.isEmpty && sessionId.count <= 256
             && (turnId?.count ?? 0) <= 256 && (title?.count ?? 0) <= 200
             && (commandId?.count ?? 0) <= 256 && (command?.count ?? 0) <= 1200
+            && (transcriptPath?.count ?? 0) <= 4096
     }
 }
 

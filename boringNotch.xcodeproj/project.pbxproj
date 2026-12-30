@@ -91,6 +91,8 @@
 		14CEF4162C5CAED300855D72 /* boringNotchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14CEF4152C5CAED300855D72 /* boringNotchApp.swift */; };
 		AC7100000000000000000002 /* AgentActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7100000000000000000001 /* AgentActivityState.swift */; };
 		AC7100000000000000000004 /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7100000000000000000003 /* AgentActivity.swift */; };
+		AC7100000000000000000006 /* AgentHookSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7100000000000000000005 /* AgentHookSupport.swift */; };
+		AC7100000000000000000008 /* AgentConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7100000000000000000007 /* AgentConnections.swift */; };
 		14CEF4182C5CAED300855D72 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14CEF4172C5CAED300855D72 /* ContentView.swift */; };
 		14CEF41A2C5CAED400855D72 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 14CEF4192C5CAED400855D72 /* Assets.xcassets */; };
 		14CEF41D2C5CAED400855D72 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 14CEF41C2C5CAED400855D72 /* Preview Assets.xcassets */; };
@@ -262,6 +264,8 @@
 		14CEF4152C5CAED300855D72 /* boringNotchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = boringNotchApp.swift; sourceTree = "<group>"; };
 		AC7100000000000000000001 /* AgentActivityState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivityState.swift; sourceTree = "<group>"; };
 		AC7100000000000000000003 /* AgentActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentActivity.swift; sourceTree = "<group>"; };
+		AC7100000000000000000005 /* AgentHookSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentHookSupport.swift; sourceTree = "<group>"; };
+		AC7100000000000000000007 /* AgentConnections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentConnections.swift; sourceTree = "<group>"; };
 		14CEF4172C5CAED300855D72 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		14CEF4192C5CAED400855D72 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		14CEF41C2C5CAED400855D72 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
@@ -581,6 +585,8 @@
 				14CEF4152C5CAED300855D72 /* boringNotchApp.swift */,
 				AC7100000000000000000001 /* AgentActivityState.swift */,
 				AC7100000000000000000003 /* AgentActivity.swift */,
+				AC7100000000000000000005 /* AgentHookSupport.swift */,
+				AC7100000000000000000007 /* AgentConnections.swift */,
 				14CEF4172C5CAED300855D72 /* ContentView.swift */,
 				B17266E02C6532560031BA0D /* Localizable.xcstrings */,
 				14CEF4192C5CAED400855D72 /* Assets.xcassets */,
@@ -797,6 +803,7 @@
 				14CEF4102C5CAED300855D72 /* Resources */,
 				B1ECFA062C6FE58A002ACD87 /* Embed Frameworks */,
 				11F748412EC8051E00F841DB /* Embed XPC Services */,
+				AC7100000000000000000009 /* Build Agent Bridge */,
 			);
 			buildRules = (
 			);
@@ -899,6 +906,28 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		AC7100000000000000000009 /* Build Agent Bridge */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = (
+				"$(SRCROOT)/Scripts/agent-hooks/build-bridge.sh",
+				"$(SRCROOT)/Scripts/agent-hooks/AgentBridge.swift",
+				"$(SRCROOT)/boringNotch/AgentActivityState.swift",
+				"$(SRCROOT)/boringNotch/AgentHookSupport.swift",
+			);
+			name = "Build Agent Bridge";
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/agent-bridge",
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "/bin/bash \"$SRCROOT/Scripts/agent-hooks/build-bridge.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		11F7484B2EC9AABA00F841DB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -993,6 +1022,8 @@
 				1471A8592C6281BD0058408D /* BoringNotchWindow.swift in Sources */,
 				AC7100000000000000000002 /* AgentActivityState.swift in Sources */,
 				AC7100000000000000000004 /* AgentActivity.swift in Sources */,
+				AC7100000000000000000006 /* AgentHookSupport.swift in Sources */,
+				AC7100000000000000000008 /* AgentConnections.swift in Sources */,
 				14CEF4182C5CAED300855D72 /* ContentView.swift in Sources */,
 				9A987A0D2C73CA66005CA465 /* ShelfView.swift in Sources */,
 				1132E5142E777B920068732D /* YouTubeMusicNetworking.swift in Sources */,

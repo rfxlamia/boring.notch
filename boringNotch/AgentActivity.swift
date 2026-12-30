@@ -58,6 +58,8 @@ final class AgentActivityMonitor: ObservableObject {
     @Published private(set) var session: AgentSession?
     private var state = AgentActivityState()
     private var completionTask: Task<Void, Never>?
+    private var transcriptTask: Task<Void, Never>?
+    private var watchedTurn: String?
     private var server: AgentEventServer?
 
     private init() {
@@ -71,9 +73,20 @@ final class AgentActivityMonitor: ObservableObject {
     }
 
     private func receive(_ event: AgentEvent) {
+        guard AgentConnections.shared.connected.contains(event.provider) else { return }
+        AgentConnections.shared.markSeen(event.provider)
         guard state.apply(event) else { return }
         session = state.session
         completionTask?.cancel()
+        if session == nil || session?.phase == .completed {
+            transcriptTask?.cancel()
+            transcriptTask = nil
+            watchedTurn = nil
+        } else if event.provider == .codex, let turn = session?.turnId,
+                  let path = event.transcriptPath, watchedTurn != turn,
+                  let url = AgentConnections.shared.codexTranscript(path) {
+            watchCodexTurn(url: url, turn: turn, sessionId: event.sessionId)
+        }
         if session?.phase == .completed {
             completionTask = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
@@ -82,7 +95,34 @@ final class AgentActivityMonitor: ObservableObject {
         }
     }
 
+    // Inspect only the current session's rollout while it is active; never scan the session tree.
+    private func watchCodexTurn(url: URL, turn: String, sessionId: String) {
+        transcriptTask?.cancel()
+        watchedTurn = turn
+        transcriptTask = Task { [weak self] in
+            var lastSize: UInt64?
+            while !Task.isCancelled {
+                let result = await Task.detached(priority: .utility) { () -> (UInt64?, AgentEvent?) in
+                    let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+                    let size = (attributes?[.size] as? NSNumber)?.uint64Value
+                    guard let size, size != lastSize else { return (size, nil) }
+                    return (size, AgentHookSupport.terminalEvent(records: AgentHookSupport.tailRecords(url), turnId: turn, sessionId: sessionId))
+                }.value
+                guard !Task.isCancelled else { return }
+                lastSize = result.0
+                if let event = result.1 {
+                    self?.receive(event)
+                    return
+                }
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            }
+        }
+    }
+
     func reset() {
+        transcriptTask?.cancel()
+        transcriptTask = nil
+        watchedTurn = nil
         completionTask?.cancel()
         completionTask = nil
         state.reset()
@@ -142,8 +182,10 @@ struct AgentActivityCollapsedView: View {
     }
 }
 
+@MainActor
 struct AgentActivityView: View {
     let session: AgentSession?
+    @ObservedObject private var connections = AgentConnections.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             if let session {
@@ -173,14 +215,48 @@ struct AgentActivityView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Label("Waiting for an agent session", systemImage: "terminal")
-                    .font(.system(size: 13))
+                Text("No active session")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text("Connect an agent, then start a prompt.")
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    connectionRow(.codex)
+                    connectionRow(.claude)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: 114, alignment: .topLeading)
         .padding(.top, 4)
         .clipped()
+    }
+
+    private func connectionRow(_ provider: AgentProvider) -> some View {
+        let connected = connections.connected.contains(provider)
+        return HStack(spacing: 7) {
+            AgentProviderIcon(provider: provider)
+                .frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(provider.label)
+                    .foregroundStyle(.white)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                Text(connected ? (provider == .codex && !connections.seen.contains(provider) ? "Trust hooks in Codex" : "Connected") : "Not connected")
+                    .font(.system(size: 10))
+                    .foregroundStyle(connected ? Color.green : Color.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Button(connected ? "Disconnect" : "Connect") { connections.toggle(provider) }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .font(.system(size: 10, weight: .medium))
+                .fixedSize()
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func commandIcon(_ phase: AgentCommandPhase) -> some View {

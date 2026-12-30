@@ -24,8 +24,7 @@ jobs:
 
       - name: Test agent event bridge and state
         run: |
-          python3 -m unittest discover -s Tests -v
-          swiftc boringNotch/AgentActivityState.swift Tests/AgentActivityStateTests.swift -o "$RUNNER_TEMP/test-agent-state"
+          swiftc boringNotch/AgentActivityState.swift boringNotch/AgentHookSupport.swift Tests/AgentActivityStateTests.swift -o "$RUNNER_TEMP/test-agent-state"
           "$RUNNER_TEMP/test-agent-state"
 
       - name: Build release app (ad-hoc signing)
@@ -37,11 +36,13 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=macOS' \
             -derivedDataPath "$RUNNER_TEMP/build" \
+            -onlyUsePackageVersionsFromResolvedFile \
             CODE_SIGN_IDENTITY=- \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM= \
             ONLY_ACTIVE_ARCH=NO \
             'OTHER_SWIFT_FLAGS=$(inherited) -D BORING_NOTCH_FORK'
+          test -x "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app/Contents/Helpers/AgentBridge"
           codesign --verify --deep --strict "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app"
 
       - name: Package DMG
@@ -50,8 +51,7 @@ jobs:
           mkdir -p "$STAGING" dist
           ditto "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app" "$STAGING/Boring Notch.app"
           ln -s /Applications "$STAGING/Applications"
-          mkdir "$STAGING/Agent Hooks"
-          cp Scripts/agent-hooks/{bridge.py,install.py,README.md} "$STAGING/Agent Hooks/"
+          cp Scripts/agent-hooks/README.md "$STAGING/Agent Setup.md"
           hdiutil create -volname 'Boring Notch Agent' -srcfolder "$STAGING" -ov -format UDZO dist/boring-notch-agent.dmg
           hdiutil verify dist/boring-notch-agent.dmg
           shasum -a 256 dist/boring-notch-agent.dmg > dist/boring-notch-agent.dmg.sha256
