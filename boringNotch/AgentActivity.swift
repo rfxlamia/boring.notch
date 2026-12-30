@@ -156,10 +156,10 @@ private struct AgentActivityIcon: View {
                     }
                 }
             } else {
-                Image(systemName: provider == .codex ? "chevron.left.forwardslash.chevron.right" : "asterisk")
+                Image(provider == .codex ? "AgentCodex" : "AgentClaude")
+                    .renderingMode(.original)
                     .resizable()
                     .scaledToFit()
-                    .foregroundStyle(provider == .codex ? Color.blue : Color.orange)
             }
         }
         .frame(width: size, height: size)
