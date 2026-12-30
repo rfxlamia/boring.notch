@@ -528,7 +528,9 @@ struct ContentView: View {
     // MARK: - Hover Management
 
     private func handleHover(_ hovering: Bool) {
-        if coordinator.firstLaunch { return }
+        // Block automatic opening during onboarding, but allow a manually opened notch to close.
+        // Leave the dedicated welcome animation alone until it finishes.
+        if coordinator.firstLaunch && (hovering || coordinator.helloAnimationRunning) { return }
         hoverTask?.cancel()
         
         if hovering {
