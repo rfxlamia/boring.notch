@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import SwiftUI
+import ThinkingOrbs
 import os
 
 /// The bridge is read-only. Accept a single bounded JSON line from loopback only.
@@ -130,17 +131,34 @@ final class AgentActivityMonitor: ObservableObject {
     }
 }
 
-private struct AgentProviderIcon: View {
+/// A harness-neutral activity glyph from ThinkingOrbs (MIT).
+/// Run one small Canvas animation only while the tracked agent is running.
+private struct AgentOrbIcon: View {
     let provider: AgentProvider
     var size: CGFloat = 12
+    var animating = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var epoch = Date()
 
     var body: some View {
-        Image(systemName: provider == .codex ? "chevron.left.forwardslash.chevron.right" : "asterisk")
-            .resizable()
-            .scaledToFit()
-            .frame(width: size, height: size)
-            .foregroundStyle(provider == .codex ? Color.blue : Color.orange)
-            .accessibilityLabel(provider.label)
+        Group {
+            if animating && !reduceMotion {
+                TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
+                    let elapsed = max(0, context.date.timeIntervalSince(epoch))
+                    let speed = resolvePreset(.working, .small).speed * 0.5
+                    OrbCanvas(state: .working, size: .small, dark: true,
+                              t: elapsed * speed, renderSize: size)
+                }
+            } else {
+                OrbCanvas(state: .working, size: .small, dark: true,
+                          t: 0.6, renderSize: size)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(provider.label)
+        .help(provider.label)
     }
 }
 
@@ -160,7 +178,7 @@ private struct AgentStatusIcon: View {
         Group {
             switch phase {
             case .running:
-                AgentRunningRing(size: size)
+                Circle().strokeBorder(Color.blue, lineWidth: 1.5)
             case .waiting:
                 Image(systemName: "exclamationmark.circle")
                     .resizable()
@@ -177,27 +195,6 @@ private struct AgentStatusIcon: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .help(label)
-    }
-}
-
-private struct AgentRunningRing: View {
-    let size: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var spinning = false
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .strokeBorder(Color.blue.opacity(0.24), lineWidth: 1.5)
-            Circle()
-                .trim(from: 0, to: 0.72)
-                .stroke(Color.blue, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                .padding(0.75)
-                .rotationEffect(.degrees(spinning ? 360 : 0))
-                .animation(reduceMotion ? nil : .linear(duration: 1).repeatForever(autoreverses: false), value: spinning)
-        }
-        .frame(width: size, height: size)
-        .onAppear { spinning = !reduceMotion }
     }
 }
 
@@ -223,7 +220,7 @@ struct AgentActivityCollapsedView: View {
         let iconSize = Self.iconSize(for: notchHeight)
         let wingWidth = Self.wingWidth(for: notchHeight)
         HStack(spacing: 0) {
-            AgentProviderIcon(provider: session.provider, size: iconSize)
+            AgentOrbIcon(provider: session.provider, size: iconSize, animating: session.phase == .running)
                 .frame(width: wingWidth)
             // Keep both indicators outside the physical camera cutout.
             Color.black.frame(width: max(0, notchWidth))
@@ -242,7 +239,7 @@ struct AgentActivityView: View {
         VStack(alignment: .leading, spacing: 6) {
             if let session {
                 HStack(spacing: 6) {
-                    AgentProviderIcon(provider: session.provider)
+                    AgentOrbIcon(provider: session.provider, animating: session.phase == .running)
                     Text(session.title ?? "Untitled session")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
@@ -289,7 +286,7 @@ struct AgentActivityView: View {
     private func connectionRow(_ provider: AgentProvider) -> some View {
         let connected = connections.connected.contains(provider)
         return HStack(spacing: 7) {
-            AgentProviderIcon(provider: provider)
+            AgentOrbIcon(provider: provider)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.label)
