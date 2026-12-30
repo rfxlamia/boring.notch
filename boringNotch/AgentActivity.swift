@@ -131,47 +131,51 @@ final class AgentActivityMonitor: ObservableObject {
     }
 }
 
-/// A harness-neutral activity glyph from ThinkingOrbs (MIT).
-/// Run one small Canvas animation only while the tracked agent is running.
+// Provider identity remains visible for every agent phase.
 private struct AgentActivityIcon: View {
     let provider: AgentProvider
     var size: CGFloat = 12
-    var animating = false
 
+    var body: some View {
+        Image(provider == .codex ? "AgentCodex" : "AgentClaude")
+            .renderingMode(.original)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityLabel(provider.label)
+            .help(provider.label)
+    }
+}
+
+/// The only continuously animated agent indicator. ThinkingOrbs (MIT).
+private struct AgentSolvingOrb: View {
+    let size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var epoch = Date()
 
     var body: some View {
         Group {
-            if animating {
-                if reduceMotion {
-                    OrbCanvas(state: .solving, size: .small, dark: true,
-                              t: 0.6, renderSize: size)
-                } else {
-                    TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
-                        let elapsed = max(0, context.date.timeIntervalSince(epoch))
-                        let speed = resolvePreset(.solving, .small).speed * 0.5
-                        OrbCanvas(state: .solving, size: .small, dark: true,
-                                  t: elapsed * speed, renderSize: size)
-                    }
-                }
+            if reduceMotion {
+                OrbCanvas(state: .solving, size: .small, dark: true,
+                          t: 0.6, renderSize: size)
             } else {
-                Image(provider == .codex ? "AgentCodex" : "AgentClaude")
-                    .renderingMode(.original)
-                    .resizable()
-                    .scaledToFit()
+                TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
+                    let elapsed = max(0, context.date.timeIntervalSince(epoch))
+                    let speed = resolvePreset(.solving, .small).speed * 0.5
+                    OrbCanvas(state: .solving, size: .small, dark: true,
+                              t: elapsed * speed, renderSize: size)
+                }
             }
         }
         .frame(width: size, height: size)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(provider.label)
-        .help(provider.label)
     }
 }
 
 private struct AgentStatusIcon: View {
     let phase: AgentPhase
     var size: CGFloat = 12
+    var orbSize: CGFloat = 18
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var label: String {
         switch phase {
@@ -182,50 +186,35 @@ private struct AgentStatusIcon: View {
     }
 
     var body: some View {
-        Group {
-            switch phase {
-            case .running:
-                AgentRunningRing(size: size)
-            case .waiting:
-                Image(systemName: "exclamationmark.circle")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(.orange)
-            case .completed:
-                Image(systemName: "checkmark.circle.fill")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(.green)
+        // All phases share the same fixed footprint. Crossfade/scale the glyph,
+        // not the notch itself, when the running orb becomes a status symbol.
+        ZStack {
+            Group {
+                switch phase {
+                case .running:
+                    AgentSolvingOrb(size: orbSize)
+                case .waiting:
+                    Image(systemName: "exclamationmark.circle")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(.orange)
+                        .frame(width: size, height: size)
+                case .completed:
+                    Image(systemName: "checkmark.circle.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(.green)
+                        .frame(width: size, height: size)
+                }
             }
+            .id(label)
+            .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.8)))
         }
-        .frame(width: size, height: size)
+        .frame(width: max(size, orbSize), height: max(size, orbSize))
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: label)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .help(label)
-    }
-}
-
-// A trimmed arc gives the running state visible motion without an extra timer.
-private struct AgentRunningRing: View {
-    let size: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var spinning = false
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .strokeBorder(Color.blue.opacity(0.24), lineWidth: 1.5)
-            Circle()
-                .trim(from: 0, to: 0.72)
-                .stroke(Color.blue, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                .padding(0.75)
-                .rotationEffect(.degrees(spinning ? 360 : 0))
-                .animation(reduceMotion ? nil : .linear(duration: 0.9).repeatForever(autoreverses: false),
-                           value: spinning)
-        }
-        .frame(width: size, height: size)
-        .onAppear { spinning = !reduceMotion }
-        .onChange(of: reduceMotion) { _, enabled in spinning = !enabled }
     }
 }
 
@@ -238,8 +227,12 @@ struct AgentActivityCollapsedView: View {
         max(0, min(13, height * 0.4))
     }
 
+    static func orbSize(for height: CGFloat) -> CGFloat {
+        max(0, min(20, height * 0.64))
+    }
+
     static func wingWidth(for height: CGFloat) -> CGFloat {
-        iconSize(for: height) + 4
+        max(iconSize(for: height), orbSize(for: height)) + 4
     }
 
     // Include ContentView's existing outer shape padding in the hit area.
@@ -249,6 +242,7 @@ struct AgentActivityCollapsedView: View {
 
     var body: some View {
         let iconSize = Self.iconSize(for: notchHeight)
+        let orbSize = Self.orbSize(for: notchHeight)
         let wingWidth = Self.wingWidth(for: notchHeight)
         // Keep the same layout identity from activity to idle so the width interpolates
         // instead of replacing the entire notch silhouette when the session disappears.
@@ -261,11 +255,11 @@ struct AgentActivityCollapsedView: View {
             .overlay {
                 if let session {
                     HStack(spacing: 0) {
-                        AgentActivityIcon(provider: session.provider, size: iconSize, animating: session.phase == .running)
+                        AgentActivityIcon(provider: session.provider, size: iconSize)
                             .frame(width: wingWidth)
                         // Keep both indicators outside the physical camera cutout.
                         Color.clear.frame(width: max(0, notchWidth))
-                        AgentStatusIcon(phase: session.phase, size: iconSize)
+                        AgentStatusIcon(phase: session.phase, size: iconSize, orbSize: orbSize)
                             .frame(width: wingWidth)
                     }
                     .fixedSize(horizontal: true, vertical: false)
@@ -285,7 +279,7 @@ struct AgentActivityView: View {
         VStack(alignment: .leading, spacing: 6) {
             if let session {
                 HStack(spacing: 6) {
-                    AgentActivityIcon(provider: session.provider, animating: session.phase == .running)
+                    AgentActivityIcon(provider: session.provider)
                     Text(session.title ?? "Untitled session")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
