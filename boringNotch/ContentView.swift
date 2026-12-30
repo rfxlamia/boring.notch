@@ -125,8 +125,9 @@ struct ContentView: View {
                     )
                 
                 mainLayout
-                    // Keep the notch attached to the screen edge even when the selected tab has little content.
-                    .frame(height: vm.notchState == .open ? vm.notchSize.height : nil, alignment: .top)
+                    // Agent activity can be shorter than the original Home/Shelf content.
+                    .frame(height: vm.notchState == .open ? vm.notchSize.height : nil,
+                           alignment: vm.notchState == .open && coordinator.currentView == .agent ? .top : .center)
                     .conditionalModifier(true) { view in
                         let openAnimation = Animation.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
                         let closeAnimation = Animation.spring(response: 0.45, dampingFraction: 1.0, blendDuration: 0)
@@ -528,9 +529,7 @@ struct ContentView: View {
     // MARK: - Hover Management
 
     private func handleHover(_ hovering: Bool) {
-        // Block automatic opening during onboarding, but allow a manually opened notch to close.
-        // Leave the dedicated welcome animation alone until it finishes.
-        if coordinator.firstLaunch && (hovering || coordinator.helloAnimationRunning) { return }
+        if coordinator.firstLaunch { return }
         hoverTask?.cancel()
         
         if hovering {
