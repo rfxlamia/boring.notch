@@ -8,6 +8,7 @@
 import AVFoundation
 import Combine
 import Defaults
+import Darwin
 import KeyboardShortcuts
 import Sparkle
 import SwiftUI
@@ -22,6 +23,11 @@ struct DynamicNotchApp: App {
 
     init() {
         #if BORING_NOTCH_FORK
+        // Exercise the actual linked executable in CI, without showing windows or starting services.
+        if CommandLine.arguments.contains("--fork-load-check") {
+            print("Fork executable loaded successfully.")
+            exit(EXIT_SUCCESS)
+        }
         // Do not replace this fork with an official upstream Sparkle release.
         let startUpdater = false
         #else

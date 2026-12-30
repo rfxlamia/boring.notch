@@ -30,6 +30,9 @@ jobs:
 
       - name: Build release app (ad-hoc signing)
         run: |
+          # Ad-hoc signatures have no Apple Developer Team ID. The fork must load its bundled frameworks.
+          # Only the personal DMG build gets this exception; keep App Sandbox and Hardened Runtime enabled.
+          /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.disable-library-validation bool true" boringNotch/boringNotch.entitlements
           xcodebuild -version
           xcodebuild build \
             -project boringNotch.xcodeproj \
@@ -47,6 +50,15 @@ jobs:
           test -x "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app/Contents/Helpers/AgentBridge"
           lipo "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app/Contents/Helpers/AgentBridge" -verify_arch arm64 x86_64
           codesign --verify --deep --strict "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app"
+
+      - name: Verify app launch (dyld smoke test)
+        timeout-minutes: 2
+        run: |
+          APP="$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app"
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/signed-entitlements.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/signed-entitlements.plist")" = true
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.cs.disable-library-validation' "$RUNNER_TEMP/signed-entitlements.plist")" = true
+          "$APP/Contents/MacOS/Boring Notch" --fork-load-check
 
       - name: Package DMG
         run: |
