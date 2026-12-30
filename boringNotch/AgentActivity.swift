@@ -255,7 +255,7 @@ struct AgentActivityCollapsedView: View {
             .overlay {
                 if let session {
                     HStack(spacing: 0) {
-                        AgentActivityIcon(provider: session.provider, size: orbSize)
+                        AgentActivityIcon(provider: session.provider, size: orbSize * 0.8)
                             .frame(width: wingWidth)
                         // Keep both indicators outside the physical camera cutout.
                         Color.clear.frame(width: max(0, notchWidth))
