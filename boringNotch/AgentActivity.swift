@@ -185,7 +185,7 @@ private struct AgentStatusIcon: View {
         Group {
             switch phase {
             case .running:
-                Circle().strokeBorder(Color.blue, lineWidth: 1.5)
+                AgentRunningRing(size: size)
             case .waiting:
                 Image(systemName: "exclamationmark.circle")
                     .resizable()
@@ -202,6 +202,30 @@ private struct AgentStatusIcon: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .help(label)
+    }
+}
+
+// A trimmed arc gives the running state visible motion without an extra timer.
+private struct AgentRunningRing: View {
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var spinning = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .strokeBorder(Color.blue.opacity(0.24), lineWidth: 1.5)
+            Circle()
+                .trim(from: 0, to: 0.72)
+                .stroke(Color.blue, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                .padding(0.75)
+                .rotationEffect(.degrees(spinning ? 360 : 0))
+                .animation(reduceMotion ? nil : .linear(duration: 0.9).repeatForever(autoreverses: false),
+                           value: spinning)
+        }
+        .frame(width: size, height: size)
+        .onAppear { spinning = !reduceMotion }
+        .onChange(of: reduceMotion) { _, enabled in spinning = !enabled }
     }
 }
 
