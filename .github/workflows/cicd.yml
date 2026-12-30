@@ -19,6 +19,8 @@ permissions:
 
 jobs:
   build:
+    # The fork DMG workflow already builds and validates the application with Xcode 26.
+    if: github.repository == 'TheBoredTeam/boring.notch'
     name: Build Boring Notch
     strategy:
       matrix:

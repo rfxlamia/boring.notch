@@ -147,6 +147,10 @@
 		B1F747F92EC7E94000F841DB /* LottieView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F747F82EC7E94000F841DB /* LottieView.swift */; };
 		B1FEB4992C7686630066EBBC /* PanGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1FEB4982C7686630066EBBC /* PanGesture.swift */; };
 		F38DE6482D8243E7008B5C6D /* BatteryActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F38DE6472D8243E2008B5C6D /* BatteryActivityManager.swift */; };
+		AC710000000000000000000D /* AgentBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC710000000000000000000C /* AgentBridge.swift */; };
+		AC710000000000000000000E /* AgentActivityState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7100000000000000000001 /* AgentActivityState.swift */; };
+		AC710000000000000000000F /* AgentHookSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC7100000000000000000005 /* AgentHookSupport.swift */; };
+		AC7100000000000000000011 /* AgentBridge in Embed Agent Bridge */ = {isa = PBXBuildFile; fileRef = AC710000000000000000000B /* AgentBridge */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -156,6 +160,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 11F7484E2EC9AABA00F841DB;
 			remoteInfo = BoringNotchXPCHelper;
+		};
+		AC7100000000000000000012 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 14CEF40A2C5CAED200855D72 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AC710000000000000000000A;
+			remoteInfo = AgentBridge;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -180,6 +191,17 @@
 				117AB5172E30E09C00558921 /* MediaRemoteAdapter.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC7100000000000000000009 /* Embed Agent Bridge */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Helpers";
+			dstSubfolderSpec = 16;
+			files = (
+				AC7100000000000000000011 /* AgentBridge in Embed Agent Bridge */,
+			);
+			name = "Embed Agent Bridge";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -317,6 +339,8 @@
 		B1F747F82EC7E94000F841DB /* LottieView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LottieView.swift; sourceTree = "<group>"; };
 		B1FEB4982C7686630066EBBC /* PanGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanGesture.swift; sourceTree = "<group>"; };
 		F38DE6472D8243E2008B5C6D /* BatteryActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatteryActivityManager.swift; sourceTree = "<group>"; };
+		AC710000000000000000000C /* AgentBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Scripts/agent-hooks/AgentBridge.swift"; sourceTree = SOURCE_ROOT; };
+		AC710000000000000000000B /* AgentBridge */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = AgentBridge; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -360,6 +384,12 @@
 				111BE95D2ECD71E10079DD4E /* AsyncXPCConnection in Frameworks */,
 				B1628B922CC260C0003D8DF3 /* SwiftUIIntrospect in Frameworks */,
 			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC7100000000000000000017 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -552,6 +582,7 @@
 				112B0EB62E30DD0F00562D6C /* mediaremote-adapter */,
 				14CEF4142C5CAED300855D72 /* boringNotch */,
 				11F748502EC9AABA00F841DB /* BoringNotchXPCHelper */,
+				AC710000000000000000000C /* AgentBridge.swift */,
 				14CEF4132C5CAED300855D72 /* Products */,
 				14D031EC2C689DB70096E6A1 /* Frameworks */,
 			);
@@ -562,6 +593,7 @@
 			children = (
 				14CEF4122C5CAED300855D72 /* Boring Notch.app */,
 				11F7484F2EC9AABA00F841DB /* BoringNotchXPCHelper.xpc */,
+				AC710000000000000000000B /* AgentBridge */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -803,12 +835,13 @@
 				14CEF4102C5CAED300855D72 /* Resources */,
 				B1ECFA062C6FE58A002ACD87 /* Embed Frameworks */,
 				11F748412EC8051E00F841DB /* Embed XPC Services */,
-				AC7100000000000000000009 /* Build Agent Bridge */,
+				AC7100000000000000000009 /* Embed Agent Bridge */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				11F7485A2EC9AABA00F841DB /* PBXTargetDependency */,
+				AC7100000000000000000013 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				112FB72F2CCF12CC0015238C /* private */,
@@ -831,6 +864,21 @@
 			productName = dynamicNotch;
 			productReference = 14CEF4122C5CAED300855D72 /* Boring Notch.app */;
 			productType = "com.apple.product-type.application";
+		};
+		AC710000000000000000000A /* AgentBridge */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AC7100000000000000000014 /* Build configuration list for PBXNativeTarget "AgentBridge" */;
+			buildPhases = (
+				AC7100000000000000000010 /* Sources */,
+				AC7100000000000000000017 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = AgentBridge;
+			packageProductDependencies = ();
+			productName = AgentBridge;
+			productReference = AC710000000000000000000B /* AgentBridge */;
+			productType = "com.apple.product-type.tool";
 		};
 /* End PBXNativeTarget section */
 
@@ -879,6 +927,7 @@
 			targets = (
 				14CEF4112C5CAED300855D72 /* boringNotch */,
 				11F7484E2EC9AABA00F841DB /* BoringNotchXPCHelper */,
+				AC710000000000000000000A /* AgentBridge */,
 			);
 		};
 /* End PBXProject section */
@@ -905,28 +954,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
-
-/* Begin PBXShellScriptBuildPhase section */
-		AC7100000000000000000009 /* Build Agent Bridge */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = ();
-			inputPaths = (
-				"$(SRCROOT)/Scripts/agent-hooks/build-bridge.sh",
-				"$(SRCROOT)/Scripts/agent-hooks/AgentBridge.swift",
-				"$(SRCROOT)/boringNotch/AgentActivityState.swift",
-				"$(SRCROOT)/boringNotch/AgentHookSupport.swift",
-			);
-			name = "Build Agent Bridge";
-			outputPaths = (
-				"$(DERIVED_FILE_DIR)/agent-bridge",
-				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/bash;
-			shellScript = "/bin/bash \"$SRCROOT/Scripts/agent-hooks/build-bridge.sh\"";
-		};
-/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		11F7484B2EC9AABA00F841DB /* Sources */ = {
@@ -1062,6 +1089,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AC7100000000000000000010 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AC710000000000000000000D /* AgentBridge.swift in Sources */,
+				AC710000000000000000000E /* AgentActivityState.swift in Sources */,
+				AC710000000000000000000F /* AgentHookSupport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1069,6 +1106,11 @@
 			isa = PBXTargetDependency;
 			target = 11F7484E2EC9AABA00F841DB /* BoringNotchXPCHelper */;
 			targetProxy = 11F748592EC9AABA00F841DB /* PBXContainerItemProxy */;
+		};
+		AC7100000000000000000013 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AC710000000000000000000A /* AgentBridge */;
+			targetProxy = AC7100000000000000000012 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1356,6 +1398,38 @@
 			};
 			name = Release;
 		};
+		AC7100000000000000000015 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_NAME = AgentBridge;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		AC7100000000000000000016 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_HARDENED_RUNTIME = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_NAME = AgentBridge;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1382,6 +1456,15 @@
 			buildConfigurations = (
 				14CEF4222C5CAED400855D72 /* Debug */,
 				14CEF4232C5CAED400855D72 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AC7100000000000000000014 /* Build configuration list for PBXNativeTarget "AgentBridge" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AC7100000000000000000015 /* Debug */,
+				AC7100000000000000000016 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

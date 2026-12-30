@@ -14,7 +14,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    # The Intel image successfully allocated for CodeQL; build both architectures.
+    runs-on: macos-26-intel
     timeout-minutes: 35
     steps:
       - name: Checkout
@@ -41,8 +42,10 @@ jobs:
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM= \
             ONLY_ACTIVE_ARCH=NO \
+            'ARCHS=arm64 x86_64' \
             'OTHER_SWIFT_FLAGS=$(inherited) -D BORING_NOTCH_FORK'
           test -x "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app/Contents/Helpers/AgentBridge"
+          lipo -verify_arch arm64 x86_64 "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app/Contents/Helpers/AgentBridge"
           codesign --verify --deep --strict "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app"
 
       - name: Package DMG
