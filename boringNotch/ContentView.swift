@@ -71,7 +71,8 @@ struct ContentView: View {
         {
             chinWidth = 640
         } else if agentVisibleWhenClosed {
-            chinWidth += 2 * AgentActivityCollapsedView.wingWidth + 8
+            chinWidth = AgentActivityCollapsedView.totalWidth(
+                notchWidth: vm.closedNotchSize.width, notchHeight: vm.effectiveClosedNotchHeight)
         } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music)
             && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle)
             && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
@@ -125,8 +126,9 @@ struct ContentView: View {
                     )
                 
                 mainLayout
-                    // Agent activity can be shorter than the original Home/Shelf content.
-                    .frame(height: vm.notchState == .open ? vm.notchSize.height : nil,
+                    // Agent activity uses its intrinsic height (at most three command rows).
+                    // Preserve the upstream fixed expanded height for Home and Shelf.
+                    .frame(height: vm.notchState == .open && coordinator.currentView != .agent ? vm.notchSize.height : nil,
                            alignment: vm.notchState == .open && coordinator.currentView == .agent ? .top : .center)
                     .conditionalModifier(true) { view in
                         let openAnimation = Animation.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)

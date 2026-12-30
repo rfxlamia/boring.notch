@@ -132,9 +132,13 @@ final class AgentActivityMonitor: ObservableObject {
 
 private struct AgentProviderIcon: View {
     let provider: AgentProvider
+    var size: CGFloat = 12
+
     var body: some View {
         Image(systemName: provider == .codex ? "chevron.left.forwardslash.chevron.right" : "asterisk")
-            .font(.system(size: 14, weight: .semibold))
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
             .foregroundStyle(provider == .codex ? Color.blue : Color.orange)
             .accessibilityLabel(provider.label)
     }
@@ -142,41 +146,89 @@ private struct AgentProviderIcon: View {
 
 private struct AgentStatusIcon: View {
     let phase: AgentPhase
-    var body: some View {
+    var size: CGFloat = 12
+
+    private var label: String {
         switch phase {
-        case .running:
-            ProgressView().controlSize(.small).tint(.blue)
-                .accessibilityLabel("Running")
-        case .waiting:
-            Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
-                .accessibilityLabel("Waiting for input")
-        case .completed:
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                .accessibilityLabel("Completed")
+        case .running: return "Running"
+        case .waiting: return "Waiting for input"
+        case .completed: return "Done"
         }
+    }
+
+    var body: some View {
+        Group {
+            switch phase {
+            case .running:
+                AgentRunningRing(size: size)
+            case .waiting:
+                Image(systemName: "exclamationmark.circle")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(.orange)
+            case .completed:
+                Image(systemName: "checkmark.circle.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(.green)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .help(label)
+    }
+}
+
+private struct AgentRunningRing: View {
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var spinning = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .strokeBorder(Color.blue.opacity(0.24), lineWidth: 1.5)
+            Circle()
+                .trim(from: 0, to: 0.72)
+                .stroke(Color.blue, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                .padding(0.75)
+                .rotationEffect(.degrees(spinning ? 360 : 0))
+                .animation(reduceMotion ? nil : .linear(duration: 1).repeatForever(autoreverses: false), value: spinning)
+        }
+        .frame(width: size, height: size)
+        .onAppear { spinning = !reduceMotion }
     }
 }
 
 struct AgentActivityCollapsedView: View {
-    static let wingWidth: CGFloat = 54
     let session: AgentSession
     let notchWidth: CGFloat
     let notchHeight: CGFloat
 
+    static func iconSize(for height: CGFloat) -> CGFloat {
+        max(0, min(13, height * 0.4))
+    }
+
+    static func wingWidth(for height: CGFloat) -> CGFloat {
+        iconSize(for: height) + 4
+    }
+
+    // Include ContentView's existing outer shape padding in the hit area.
+    static func totalWidth(notchWidth: CGFloat, notchHeight: CGFloat) -> CGFloat {
+        max(0, notchWidth) + 2 * (wingWidth(for: notchHeight) + cornerRadiusInsets.closed.bottom)
+    }
+
     var body: some View {
+        let iconSize = Self.iconSize(for: notchHeight)
+        let wingWidth = Self.wingWidth(for: notchHeight)
         HStack(spacing: 0) {
-            AgentProviderIcon(provider: session.provider)
-                .frame(width: Self.wingWidth)
-            Color.black.frame(width: max(0, notchWidth - 20))
-            HStack(spacing: 3) {
-                AgentStatusIcon(phase: session.phase)
-                if session.phase != .running {
-                    Text(session.phase == .waiting ? "Input" : "Done")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(session.phase == .waiting ? Color.orange : Color.green)
-                }
-            }
-            .frame(width: Self.wingWidth)
+            AgentProviderIcon(provider: session.provider, size: iconSize)
+                .frame(width: wingWidth)
+            // Keep both indicators outside the physical camera cutout.
+            Color.black.frame(width: max(0, notchWidth))
+            AgentStatusIcon(phase: session.phase, size: iconSize)
+                .frame(width: wingWidth)
         }
         .frame(height: notchHeight)
     }
@@ -187,36 +239,38 @@ struct AgentActivityView: View {
     let session: AgentSession?
     @ObservedObject private var connections = AgentConnections.shared
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 6) {
             if let session {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     AgentProviderIcon(provider: session.provider)
                     Text(session.title ?? "Untitled session")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    Spacer(minLength: 8)
+                    Spacer(minLength: 6)
                     AgentStatusIcon(phase: session.phase)
                 }
-                VStack(alignment: .leading, spacing: 7) {
-                    ForEach(session.commands) { command in
-                        HStack(spacing: 9) {
-                            commandIcon(command.phase)
-                                .frame(width: 16)
-                            Text(command.text)
-                                .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(commandColor(command.phase))
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                if !session.commands.isEmpty {
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(session.commands) { command in
+                            HStack(spacing: 6) {
+                                commandIcon(command.phase)
+                                    .frame(width: 12)
+                                Text(command.text)
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .foregroundStyle(commandColor(command.phase))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text("No active session")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                 Text("Connect an agent, then start a prompt.")
                     .font(.system(size: 11))
@@ -227,7 +281,7 @@ struct AgentActivityView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: 114, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(.top, 4)
         .clipped()
     }
@@ -236,7 +290,7 @@ struct AgentActivityView: View {
         let connected = connections.connected.contains(provider)
         return HStack(spacing: 7) {
             AgentProviderIcon(provider: provider)
-                .frame(width: 20)
+                .frame(width: 16)
             VStack(alignment: .leading, spacing: 2) {
                 Text(provider.label)
                     .foregroundStyle(.white)
@@ -254,14 +308,14 @@ struct AgentActivityView: View {
                 .font(.system(size: 10, weight: .medium))
                 .fixedSize()
         }
-        .padding(8)
+        .padding(7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func commandIcon(_ phase: AgentCommandPhase) -> some View {
         Image(systemName: phase == .running ? "circle.fill" : phase == .waiting ? "exclamationmark.circle" : phase == .failed ? "xmark" : "checkmark")
-            .font(.system(size: 11, weight: .semibold))
+            .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(commandColor(phase))
     }
 
