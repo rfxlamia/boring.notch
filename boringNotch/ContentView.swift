@@ -16,9 +16,11 @@ import SwiftUIIntrospect
 @MainActor
 struct ContentView: View {
     @EnvironmentObject var vm: BoringViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var webcamManager = WebcamManager.shared
 
     @ObservedObject var coordinator = BoringViewCoordinator.shared
+    @ObservedObject private var agentMonitor = AgentActivityMonitor.shared
     @ObservedObject var musicManager = MusicManager.shared
     @ObservedObject var batteryModel = BatteryStatusViewModel.shared
     @ObservedObject var brightnessManager = BrightnessManager.shared
@@ -58,6 +60,10 @@ struct ContentView: View {
         )
     }
 
+    private var agentVisibleWhenClosed: Bool {
+        agentMonitor.session != nil && vm.notchState == .closed && !vm.hideOnClosed
+    }
+
     private var computedChinWidth: CGFloat {
         var chinWidth: CGFloat = vm.closedNotchSize.width
 
@@ -65,6 +71,9 @@ struct ContentView: View {
             && vm.notchState == .closed && Defaults[.showPowerStatusNotifications]
         {
             chinWidth = 640
+        } else if agentVisibleWhenClosed {
+            chinWidth = AgentActivityCollapsedView.totalWidth(
+                notchWidth: vm.closedNotchSize.width, notchHeight: vm.effectiveClosedNotchHeight)
         } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music)
             && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle)
             && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed
@@ -118,7 +127,10 @@ struct ContentView: View {
                     )
                 
                 mainLayout
-                    .frame(height: vm.notchState == .open ? vm.notchSize.height : nil)
+                    // Agent activity uses its intrinsic height (at most three command rows).
+                    // Preserve the upstream fixed expanded height for Home and Shelf.
+                    .frame(height: vm.notchState == .open && coordinator.currentView != .agent ? vm.notchSize.height : nil,
+                           alignment: vm.notchState == .open && coordinator.currentView == .agent ? .top : .center)
                     .conditionalModifier(true) { view in
                         let openAnimation = Animation.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
                         let closeAnimation = Animation.spring(response: 0.45, dampingFraction: 1.0, blendDuration: 0)
@@ -183,6 +195,9 @@ struct ContentView: View {
                     }
                     .sensoryFeedback(.alignment, trigger: haptics)
                     .contextMenu {
+                        if agentMonitor.session != nil {
+                            Button("Reset agent monitoring") { agentMonitor.reset() }
+                        }
                         Button("Settings") {
                             DispatchQueue.main.async {
                                 SettingsWindowController.shared.showWindow()
@@ -201,6 +216,11 @@ struct ContentView: View {
                         .frame(width: computedChinWidth, height: vm.chinHeight)
                 }
             }
+            // Agent presence changes independently of hover/open state. Animate the same
+            // spring as a normal collapse, without animating every incoming command event.
+            .animation(vm.notchState == .closed && !reduceMotion
+                       ? .spring(response: 0.45, dampingFraction: 1.0, blendDuration: 0) : nil,
+                       value: agentMonitor.session != nil)
         }
         .padding(.bottom, 8)
         .frame(maxWidth: windowSize.width, maxHeight: windowSize.height, alignment: .top)
@@ -287,17 +307,20 @@ struct ContentView: View {
                       } else if coordinator.sneakPeek.show && Defaults[.inlineHUD] && (coordinator.sneakPeek.type != .music) && (coordinator.sneakPeek.type != .battery) && vm.notchState == .closed {
                           InlineHUD(type: $coordinator.sneakPeek.type, value: $coordinator.sneakPeek.value, icon: $coordinator.sneakPeek.icon, hoverAnimation: $isHovering, gestureProgress: $gestureProgress)
                               .transition(.opacity)
-                      } else if (!coordinator.expandingView.show || coordinator.expandingView.type == .music) && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed {
+                      } else if !agentVisibleWhenClosed && (!coordinator.expandingView.show || coordinator.expandingView.type == .music) && vm.notchState == .closed && (musicManager.isPlaying || !musicManager.isPlayerIdle) && coordinator.musicLiveActivityEnabled && !vm.hideOnClosed {
                           MusicLiveActivity()
                               .frame(alignment: .center)
-                      } else if !coordinator.expandingView.show && vm.notchState == .closed && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace] && !vm.hideOnClosed  {
+                      } else if !agentVisibleWhenClosed && !coordinator.expandingView.show && vm.notchState == .closed && (!musicManager.isPlaying && musicManager.isPlayerIdle) && Defaults[.showNotHumanFace] && !vm.hideOnClosed  {
                           BoringFaceAnimation()
                        } else if vm.notchState == .open {
                            BoringHeader()
                                .frame(height: max(24, vm.effectiveClosedNotchHeight))
                                .opacity(gestureProgress != 0 ? 1.0 - min(abs(gestureProgress) * 0.1, 0.3) : 1.0)
                        } else {
-                           Rectangle().fill(.clear).frame(width: vm.closedNotchSize.width - 20, height: vm.effectiveClosedNotchHeight)
+                           AgentActivityCollapsedView(
+                               session: agentVisibleWhenClosed ? agentMonitor.session : nil,
+                               notchWidth: vm.closedNotchSize.width,
+                               notchHeight: vm.effectiveClosedNotchHeight)
                        }
 
                       if coordinator.sneakPeek.show {
@@ -323,7 +346,7 @@ struct ContentView: View {
                           }
                           // Old sneak peek music
                           else if coordinator.sneakPeek.type == .music {
-                              if vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard {
+                              if !agentVisibleWhenClosed && vm.notchState == .closed && !vm.hideOnClosed && Defaults[.sneakPeekStyles] == .standard {
                                   HStack(alignment: .center) {
                                       Image(systemName: "music.note")
                                       GeometryReader { geo in
@@ -349,6 +372,8 @@ struct ContentView: View {
                         NotchHomeView(albumArtNamespace: albumArtNamespace)
                     case .shelf:
                         ShelfView()
+                    case .agent:
+                        AgentActivityView(session: agentMonitor.session)
                     }
                 }
                 .transition(
@@ -504,6 +529,7 @@ struct ContentView: View {
 
     private func doOpen() {
         withAnimation(animationSpring) {
+            if agentVisibleWhenClosed && !vm.anyDropZoneTargeting { coordinator.currentView = .agent }
             vm.open()
         }
     }

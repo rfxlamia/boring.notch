@@ -8,6 +8,7 @@
 import AVFoundation
 import Combine
 import Defaults
+import Darwin
 import KeyboardShortcuts
 import Sparkle
 import SwiftUI
@@ -21,8 +22,19 @@ struct DynamicNotchApp: App {
     let updaterController: SPUStandardUpdaterController
 
     init() {
+        #if BORING_NOTCH_FORK
+        // Exercise the actual linked executable in CI, without showing windows or starting services.
+        if CommandLine.arguments.contains("--fork-load-check") {
+            print("Fork executable loaded successfully.")
+            exit(EXIT_SUCCESS)
+        }
+        // Do not replace this fork with an official upstream Sparkle release.
+        let startUpdater = false
+        #else
+        let startUpdater = true
+        #endif
         updaterController = SPUStandardUpdaterController(
-            startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+            startingUpdater: startUpdater, updaterDelegate: nil, userDriverDelegate: nil)
 
         // Initialize the settings window controller with the updater controller
         SettingsWindowController.shared.setUpdaterController(updaterController)

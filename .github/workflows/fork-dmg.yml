@@ -1,0 +1,80 @@
+name: Build Agent MVP DMG
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-dmg-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # The Intel image successfully allocated for CodeQL; build both architectures.
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Test agent event bridge and state
+        run: |
+          swiftc boringNotch/AgentActivityState.swift boringNotch/AgentHookSupport.swift Tests/AgentActivityStateTests.swift -o "$RUNNER_TEMP/test-agent-state"
+          "$RUNNER_TEMP/test-agent-state"
+
+      - name: Build release app (ad-hoc signing)
+        run: |
+          # Ad-hoc signatures have no Apple Developer Team ID. The fork must load its bundled frameworks.
+          # Only the personal DMG build gets this exception; keep App Sandbox and Hardened Runtime enabled.
+          /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.disable-library-validation bool true" boringNotch/boringNotch.entitlements
+          xcodebuild -version
+          xcodebuild build \
+            -project boringNotch.xcodeproj \
+            -scheme boringNotch \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM= \
+            ONLY_ACTIVE_ARCH=NO \
+            'ARCHS=arm64 x86_64' \
+            'OTHER_SWIFT_FLAGS=$(inherited) -D BORING_NOTCH_FORK'
+          test -x "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app/Contents/Helpers/AgentBridge"
+          lipo "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app/Contents/Helpers/AgentBridge" -verify_arch arm64 x86_64
+          codesign --verify --deep --strict "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app"
+
+      - name: Verify app launch (dyld smoke test)
+        timeout-minutes: 2
+        run: |
+          APP="$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app"
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/signed-entitlements.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/signed-entitlements.plist")" = true
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.cs.disable-library-validation' "$RUNNER_TEMP/signed-entitlements.plist")" = true
+          "$APP/Contents/MacOS/Boring Notch" --fork-load-check
+
+      - name: Package DMG
+        run: |
+          STAGING="$RUNNER_TEMP/dmg"
+          mkdir -p "$STAGING" dist
+          ditto "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app" "$STAGING/Boring Notch.app"
+          ln -s /Applications "$STAGING/Applications"
+          cp Scripts/agent-hooks/README.md "$STAGING/Agent Setup.md"
+          hdiutil create -volname 'Boring Notch Agent' -srcfolder "$STAGING" -ov -format UDZO dist/boring-notch-agent.dmg
+          hdiutil verify dist/boring-notch-agent.dmg
+          shasum -a 256 dist/boring-notch-agent.dmg > dist/boring-notch-agent.dmg.sha256
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: boring-notch-agent-dmg
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
