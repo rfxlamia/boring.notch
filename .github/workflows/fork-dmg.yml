@@ -1,0 +1,65 @@
+name: Build Agent MVP DMG
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-dmg-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Test agent event bridge and state
+        run: |
+          python3 -m unittest discover -s Tests -v
+          swiftc boringNotch/AgentActivityState.swift Tests/AgentActivityStateTests.swift -o "$RUNNER_TEMP/test-agent-state"
+          "$RUNNER_TEMP/test-agent-state"
+
+      - name: Build release app (ad-hoc signing)
+        run: |
+          xcodebuild -version
+          xcodebuild build \
+            -project boringNotch.xcodeproj \
+            -scheme boringNotch \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM= \
+            ONLY_ACTIVE_ARCH=NO \
+            'OTHER_SWIFT_FLAGS=$(inherited) -D BORING_NOTCH_FORK'
+          codesign --verify --deep --strict "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app"
+
+      - name: Package DMG
+        run: |
+          STAGING="$RUNNER_TEMP/dmg"
+          mkdir -p "$STAGING" dist
+          ditto "$RUNNER_TEMP/build/Build/Products/Release/Boring Notch.app" "$STAGING/Boring Notch.app"
+          ln -s /Applications "$STAGING/Applications"
+          mkdir "$STAGING/Agent Hooks"
+          cp Scripts/agent-hooks/{bridge.py,install.py,README.md} "$STAGING/Agent Hooks/"
+          hdiutil create -volname 'Boring Notch Agent' -srcfolder "$STAGING" -ov -format UDZO dist/boring-notch-agent.dmg
+          hdiutil verify dist/boring-notch-agent.dmg
+          shasum -a 256 dist/boring-notch-agent.dmg > dist/boring-notch-agent.dmg.sha256
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: boring-notch-agent-dmg
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

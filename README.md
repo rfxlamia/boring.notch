@@ -42,6 +42,10 @@ Say hello to **Boring Notch**, the coolest way to make your MacBook’s notch th
 - [Buy us a coffee!](#buy-us-a-coffee)
 - [Acknowledgments](#-acknowledgments)-->
 
+## Agent activity (fork MVP)
+
+This fork adds compact, read-only single-session activity for Codex and Claude Code. Download the DMG from [GitHub Actions](https://github.com/rfxlamia/boring.notch/actions) (workflow **Build Agent MVP DMG**), then follow the [hook setup and limitations](Scripts/agent-hooks/README.md). No local Xcode build is needed.
+
 ## Installation
 
 **System Requirements:**
